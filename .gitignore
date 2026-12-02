@@ -1,0 +1,17 @@
+# Put this file in the ROOT of the repository (the folder that contains .git).
+# It works for any folder layout and any project name.
+
+# Visual Studio files
+.vs/
+*.user
+*.suo
+*.VC.db
+*.VC.opendb
+*.ipch
+
+# Build output (Visual Studio puts all builds inside x64 folders)
+x64/
+
+# Note: there is NO "Debug/" or "Release/" rule here on purpose,
+# so dependencies/lib/Debug, lib/Release, bin/Debug and bin/Release
+# (your libraries and DLLs) are always kept in Git.
