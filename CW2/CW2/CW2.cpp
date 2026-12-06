@@ -1,20 +1,264 @@
-// CW2.cpp : This file contains the 'main' function. Program execution begins and ends there.
-//
-
 #include <iostream>
+#include <glad/glad.h>
+//#include "glm/ext/vector_float3.hpp"
+//#include <glm/gtc/type_ptr.hpp>
+#include <glm/glm.hpp>
+#include <assimp/Importer.hpp>
+#include <assimp/scene.h>
+#include <assimp/postprocess.h>
+#include <LearnOpenGL/shader_m.h>
+#include <LearnOpenGL/model.h>
+#include <GLFW/glfw3.h>
+#include <PxPhysicsAPI.h>
+
+using namespace std;
+using namespace glm;
+using namespace physx;
+
+int width, height;
+
+//VAO vertex attribute positions in correspondence to vertex attribute type
+enum VAO_IDs { Triangles, Indices, Colours, Textures, NumVAOs = 2 };
+//VAOs
+GLuint VAOs[NumVAOs];
+
+//Buffer types
+enum Buffer_IDs { ArrayBuffer, NumBuffers = 4 };
+//Buffer objects
+GLuint Buffers[NumBuffers];
+
+//Transformations
+//Relative position within world space
+vec3 cameraPosition = vec3(0.0f, 0.0f, 3.0f);
+//The direction of travel
+vec3 cameraFront = vec3(0.0f, 0.0f, -1.0f);
+//Up position within world space
+vec3 cameraUp = vec3(0.0f, 1.0f, 0.0f);
+
+//Camera sidways rotation
+float cameraYaw = -90.0f;
+//Camera vertical rotation
+float cameraPitch = 0.0f;
+//Determines if first entry of mouse into window
+bool mouseFirstEntry = true;
+//Positions of camera from given last frame
+float cameraLastXPos = 800.0f / 2.0f;
+float cameraLastYPos = 600.0f / 2.0f;
+
+bool mouseActive = true;
+
+float deltaTime = 0.0f;
+float lastFrame = 0.0f;
+
+//Initialize at the beginning
+bool initBackend(GLFWwindow*);
+//Called on window resize
+void framebuffer_size_callback(GLFWwindow*, int, int);
+//Called on mouse movement
+void mouse_callback(GLFWwindow*, double, double);
+//Processes user input on a particular window
+void ProcessUserInput(GLFWwindow*);
+void SetMatrices(Shader&);
+
+GLuint program;
+mat4 model, view, projection;
 
 int main()
 {
-    std::cout << "Hello World!\n";
+    width = 1280;
+    height = 720;
+    //Initialisation of GLFW
+    glfwInit();
+    //Initialisation of 'GLFWwindow' object
+    GLFWwindow* window = glfwCreateWindow(width, height, "Night Shift", NULL, NULL);
+
+    if (!initBackend(window)) { return -1; }
+
+    //Loading of shaders
+    Shader Shaders("shaders/vertexShader.vert", "shaders/fragmentShader.frag");
+    Model Rock("assests/rock/Rock07-Base.obj");
+    Shaders.use();
+
+    //Projection matrix
+    projection = perspective(radians(45.0f), (float)width / (float)height, 0.1f, 100.0f);
+
+    //Render loop
+    while (!glfwWindowShouldClose(window))
+    {
+        //Time
+        float currentFrame = static_cast<float>(glfwGetTime());
+        deltaTime = currentFrame - lastFrame;
+        lastFrame = currentFrame;
+
+        //Input
+        ProcessUserInput(window); //Takes user input
+
+        //Rendering
+        glClearColor(0.25f, 0.0f, 1.0f, 1.0f); //Colour to display on cleared window
+        glClear(GL_COLOR_BUFFER_BIT); //Clears the colour buffer
+        glClear(GL_DEPTH_BUFFER_BIT); //Might need
+
+        glEnable(GL_CULL_FACE); //Discards all back-facing triangles
+
+        //Transformations
+        view = lookAt(cameraPosition, cameraPosition + cameraFront, cameraUp); //Sets the position of the viewer, the movement direction in relation to it & the world up direction
+        
+        //Model matrix
+        model = mat4(1.0f);
+        //Scaling to zoom in
+        model = scale(model, vec3(0.025f, 0.025f, 0.025f));
+        //Looking straight forward
+        model = rotate(model, radians(0.0f), vec3(1.0f, 0.0f, 0.0f));
+        //Elevation to look upon terrain
+        model = translate(model, vec3(0.0f, -2.f, -1.5f));
+
+        //Drawing
+        SetMatrices(Shaders);
+        Rock.Draw(Shaders);
+        //model = scale(model, vec3(0.025f, 0.025f, 0.025f));
+        model = translate(model, vec3(0.0f, -40.f, -1.5f));
+        SetMatrices(Shaders);
+        Rock.Draw(Shaders);
+
+        //Refreshing
+        glfwSwapBuffers(window); //Swaps the colour buffer
+        glfwPollEvents(); //Queries all GLFW events
+    }
+
+    //Safely terminates GLFW
+    glfwTerminate();
+
+    return 0;
 }
 
-// Run program: Ctrl + F5 or Debug > Start Without Debugging menu
-// Debug program: F5 or Debug > Start Debugging menu
+//use for initialize SDL
+bool initBackend(GLFWwindow* window) {
 
-// Tips for Getting Started: 
-//   1. Use the Solution Explorer window to add/manage files
-//   2. Use the Team Explorer window to connect to source control
-//   3. Use the Output window to see build output and other messages
-//   4. Use the Error List window to view errors
-//   5. Go to Project > Add New Item to create new code files, or Project > Add Existing Item to add existing code files to the project
-//   6. In the future, to open this project again, go to File > Open > Project and select the .sln file
+    //Checks if window has been successfully instantiated
+    if (window == NULL)
+    {
+        cout << "GLFW Window did not instantiate\n";
+        glfwTerminate();
+        return 0;
+    }
+
+    //Sets cursor to automatically bind to window & hides cursor pointer
+    glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
+
+    //Binds OpenGL to window
+    glfwMakeContextCurrent(window);
+
+    //Initialisation of GLAD
+    if (!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress))
+    {
+        cout << "GLAD failed to initialise\n";
+        return 0;
+    }
+
+    //Sets the viewport size within the window to match the window size of 1280x720
+    glViewport(0, 0, width, height);
+
+    //Sets the framebuffer_size_callback() function as the callback for the window resizing event
+    glfwSetFramebufferSizeCallback(window, framebuffer_size_callback);
+
+    //Sets the mouse_callback() function as the callback for the mouse movement event
+    glfwSetCursorPosCallback(window, mouse_callback);
+    
+    return 1;
+}
+
+void framebuffer_size_callback(GLFWwindow* window, int width, int height)
+{
+    //Resizes window based on contemporary width & height values
+    glViewport(0, 0, width, height);
+}
+
+void mouse_callback(GLFWwindow* window, double xpos, double ypos)
+{
+    if (mouseActive) {
+        //Initially no last positions, so sets last positions to current positions
+        if (mouseFirstEntry)
+        {
+            cameraLastXPos = (float)xpos;
+            cameraLastYPos = (float)ypos;
+            mouseFirstEntry = false;
+        }
+
+        //Sets values for change in position since last frame to current frame
+        float xOffset = (float)xpos - cameraLastXPos;
+        float yOffset = cameraLastYPos - (float)ypos;
+
+        //Sets last positions to current positions for next frame
+        cameraLastXPos = (float)xpos;
+        cameraLastYPos = (float)ypos;
+
+        //Moderates the change in position based on sensitivity value
+        const float sensitivity = 0.025f;
+        xOffset *= sensitivity;
+        yOffset *= sensitivity;
+
+        //Adjusts yaw & pitch values against changes in positions
+        cameraYaw += xOffset;
+        cameraPitch += yOffset;
+    }
+
+    //Prevents turning up & down beyond 90 degrees to look backwards
+    if (cameraPitch > 89.0f)
+    {
+        cameraPitch = 89.0f;
+    }
+    else if (cameraPitch < -89.0f)
+    {
+        cameraPitch = -89.0f;
+    }
+
+    //Modification of direction vector based on mouse turning
+    vec3 direction;
+    direction.x = cos(radians(cameraYaw)) * cos(radians(cameraPitch));
+    direction.y = sin(radians(cameraPitch));
+    direction.z = sin(radians(cameraYaw)) * cos(radians(cameraPitch));
+    cameraFront = normalize(direction);
+}
+
+void ProcessUserInput(GLFWwindow* window)
+{
+    //Closes window on 'exit' key press
+    if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS)
+    {
+        glfwSetWindowShouldClose(window, true);
+    }
+
+    //Extent to which to move in one instance
+    const float movementSpeed = 1.4f * deltaTime;
+    vec3 moveDir(0.0f),front(cameraFront.x,0.0f, cameraFront.z);
+    //WASD controls
+    if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS){
+        moveDir += normalize(front);
+    }
+    if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS){
+        moveDir -= normalize(front);
+    }
+    if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS){
+        moveDir -= normalize(cross(front, cameraUp));
+    }
+    if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS){
+        moveDir += normalize(cross(front, cameraUp));
+    }
+    if (length(moveDir) > 0.0f) {
+        cameraPosition += normalize(moveDir) * movementSpeed;
+    }
+    if (glfwGetKey(window, GLFW_KEY_F6) == GLFW_PRESS) {
+        glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
+        mouseActive = false;
+        mouseFirstEntry = true;
+    }
+    if (glfwGetKey(window, GLFW_KEY_F5) == GLFW_PRESS) {
+        glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
+        mouseActive = true;
+    }
+}
+
+void SetMatrices(Shader& Shaders) {
+    mat4 mvp = projection * view * model;
+    Shaders.setMat4("mvpIn", mvp); //Setting of uniform with Shader class
+}
