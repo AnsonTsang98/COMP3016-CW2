@@ -9,6 +9,8 @@ uniform sampler2D texture_diffuse1;
 
 void main()
 {
+    vec4 color = texture(texture_diffuse1, textureFrag);
+    if (color.a < 0.04) discard;
     //Setting of colour coordinates to colour map
-    FragColor = texture(texture_diffuse1, textureFrag);
+    FragColor = color;
 }

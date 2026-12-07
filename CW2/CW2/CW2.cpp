@@ -60,7 +60,6 @@ void mouse_callback(GLFWwindow*, double, double);
 void ProcessUserInput(GLFWwindow*);
 void SetMatrices(Shader&);
 
-GLuint program;
 mat4 model, view, projection;
 
 int main()
@@ -69,6 +68,10 @@ int main()
     height = 720;
     //Initialisation of GLFW
     glfwInit();
+    if (!glfwInit()) return -1;
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 6);
+    glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
     //Initialisation of 'GLFWwindow' object
     GLFWwindow* window = glfwCreateWindow(width, height, "Night Shift", NULL, NULL);
 
@@ -81,6 +84,57 @@ int main()
 
     //Projection matrix
     projection = perspective(radians(45.0f), (float)width / (float)height, 0.1f, 100.0f);
+
+    //Quad Signature
+    float vertices[] = {
+        //Position              //Texture
+        1.0f, 0.5f, 0.0f,       1.0f, 0.0f,     //top right
+        1.0f, -0.5f, 0.0f,      1.0f, 1.0f,     //bottom right
+        -1.0f, -0.5f, 0.0f,     0.0f, 1.0f,     //bottom left
+        -1.0f, 0.5f, 0.0f,      0.0f, 0.0f      //top left
+    };
+
+    unsigned int indices[] = {
+        0,3,1,
+        1,3,2
+    };
+
+    glGenVertexArrays(NumVAOs, VAOs);   //Sets index of VAO
+    glBindVertexArray(VAOs[0]);         //Binds VAO to a buffer
+    glGenBuffers(NumBuffers, Buffers);  //Sets indexes of all required buffer objects
+
+    glBindBuffer(GL_ARRAY_BUFFER, Buffers[Triangles]);                                  //Binds vertex object to array  buffer
+    glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_STATIC_DRAW);          //Allocates buffer memory for the vertices of the 'Triangles' buffer
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, Buffers[Indices]);                            //Binds vertex object to element arrray buffer
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(indices), indices, GL_STATIC_DRAW);    //Allocates buffer memory for the vertices of the 'Indices' buffer
+
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void*)0);                       //Allocates vertex attribute memory for vertex shader
+    glEnableVertexAttribArray(0);                                                                       //Index of vertex attribute for vertex shader
+    glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void*)(3*sizeof(float)));       //Allocates vertex attribute memory for vertex shader
+    glEnableVertexAttribArray(2);                                                                       //Index of vertex attribute for vertex shader
+
+    //Unbinding
+    glBindVertexArray(0);
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+
+    //Texture
+    glGenTextures(NumBuffers, Buffers);
+    glBindTexture(GL_TEXTURE_2D, Buffers[Textures]);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    int width, height, colourChannels;
+    unsigned char* data = stbi_load("assests/signature/signature_placard.png", &width, &height, &colourChannels, 0);
+    if (data) {
+        GLenum format = (colourChannels == 4) ? GL_RGBA : GL_RGB;
+        glTexImage2D(GL_TEXTURE_2D, 0, format, width, height, 0, format, GL_UNSIGNED_BYTE, data);
+        glGenerateMipmap(GL_TEXTURE_2D);
+        stbi_image_free(data);
+    }
+    else {
+        cout << "Texture failed to load." << endl;
+        return -1;
+    }
 
     //Render loop
     while (!glfwWindowShouldClose(window))
@@ -95,10 +149,10 @@ int main()
 
         //Rendering
         glClearColor(0.25f, 0.0f, 1.0f, 1.0f); //Colour to display on cleared window
-        glClear(GL_COLOR_BUFFER_BIT); //Clears the colour buffer
-        glClear(GL_DEPTH_BUFFER_BIT); //Might need
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT); //Clears the colour buffer
 
         glEnable(GL_CULL_FACE); //Discards all back-facing triangles
+        glEnable(GL_DEPTH_TEST);
 
         //Transformations
         view = lookAt(cameraPosition, cameraPosition + cameraFront, cameraUp); //Sets the position of the viewer, the movement direction in relation to it & the world up direction
@@ -119,6 +173,18 @@ int main()
         model = translate(model, vec3(0.0f, -40.f, -1.5f));
         SetMatrices(Shaders);
         Rock.Draw(Shaders);
+
+        //Quad
+        model = mat4(1.0f);
+        model = translate(model, vec3(0.0f, 0.0f, 1.f));
+        SetMatrices(Shaders);
+        glBindTexture(GL_TEXTURE_2D, Buffers[Textures]);
+        glBindVertexArray(VAOs[0]);                             //Bind buffer object to render
+        glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, 0);    //Render buffer object
+        model = rotate(model, radians(180.0f), vec3(0.0f, 1.0f, 0.0f));
+        SetMatrices(Shaders);
+        glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, 0);    //Render buffer object
+        glBindVertexArray(0);                                   //Unbinding
 
         //Refreshing
         glfwSwapBuffers(window); //Swaps the colour buffer
@@ -260,5 +326,6 @@ void ProcessUserInput(GLFWwindow* window)
 
 void SetMatrices(Shader& Shaders) {
     mat4 mvp = projection * view * model;
-    Shaders.setMat4("mvpIn", mvp); //Setting of uniform with Shader class
+    //Setting of uniform with Shader class
+    Shaders.setMat4("mvpIn", mvp);
 }

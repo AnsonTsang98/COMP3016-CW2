@@ -112,7 +112,9 @@
       <AdditionalDependencies>opengl32.lib;glfw3.lib;irrKlang.lib;PhysX_64.lib;PhysXCommon_64.lib;PhysXFoundation_64.lib;PhysXExtensions_static_64.lib;PhysXCharacterKinematic_static_64.lib;PhysXPvdSDK_static_64.lib;assimp-vc143-mtd.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
     <PostBuildEvent>
-      <Command>xcopy /y /d "$(SolutionDir)dependencies\bin\$(Configuration)\*.dll" "$(OutDir)"</Command>
+      <Command>xcopy /y /d "$(SolutionDir)dependencies\bin\$(Configuration)\*.dll" "$(OutDir)"
+xcopy /y /e /i /d "$(ProjectDir)shaders" "$(OutDir)shaders"
+xcopy /y /e /i /d "$(ProjectDir)assests" "$(OutDir)assests"</Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
@@ -133,7 +135,9 @@
       <AdditionalLibraryDirectories>$(SolutionDir)dependencies\lib\$(Configuration);$(SolutionDir)dependencies\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
     </Link>
     <PostBuildEvent>
-      <Command>xcopy /y /d "$(SolutionDir)dependencies\bin\$(Configuration)\*.dll" "$(OutDir)"</Command>
+      <Command>xcopy /y /d "$(SolutionDir)dependencies\bin\$(Configuration)\*.dll" "$(OutDir)"
+xcopy /y /e /i /d "$(ProjectDir)shaders" "$(OutDir)shaders"
+xcopy /y /e /i /d "$(ProjectDir)assests" "$(OutDir)assests"</Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemGroup>
