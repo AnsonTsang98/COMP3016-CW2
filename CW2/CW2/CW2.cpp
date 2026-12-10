@@ -23,7 +23,7 @@ enum VAO_IDs { Triangles, Indices, Colours, Textures, NumVAOs = 2 };
 GLuint VAOs[NumVAOs];
 
 //Buffer types
-enum Buffer_IDs { ArrayBuffer, NumBuffers = 4 };
+enum Buffer_IDs { SignQuad, NumBuffers = 4 };
 //Buffer objects
 GLuint Buffers[NumBuffers];
 
@@ -67,7 +67,6 @@ int main()
     width = 1280;
     height = 720;
     //Initialisation of GLFW
-    glfwInit();
     if (!glfwInit()) return -1;
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 6);
@@ -79,8 +78,10 @@ int main()
 
     //Loading of shaders
     Shader Shaders("shaders/vertexShader.vert", "shaders/fragmentShader.frag");
-    Model Rock("assests/rock/Rock07-Base.obj");
     Shaders.use();
+
+    Model Rock("assets/rock/Rock07-Base.obj");
+    Model Museum("assets/museum/museum_collision.obj");
 
     //Projection matrix
     projection = perspective(radians(45.0f), (float)width / (float)height, 0.1f, 100.0f);
@@ -119,15 +120,15 @@ int main()
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
 
     //Texture
-    glGenTextures(NumBuffers, Buffers);
-    glBindTexture(GL_TEXTURE_2D, Buffers[Textures]);
+    glGenTextures(4, Buffers);
+    glBindTexture(GL_TEXTURE_2D, Buffers[SignQuad]);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
-    int width, height, colourChannels;
-    unsigned char* data = stbi_load("assests/signature/signature_placard.png", &width, &height, &colourChannels, 0);
+    int texWidth, texHeight, colourChannels;
+    unsigned char* data = stbi_load("assets/signature/signature_placard.png", &texWidth, &texHeight, &colourChannels, 0);
     if (data) {
         GLenum format = (colourChannels == 4) ? GL_RGBA : GL_RGB;
-        glTexImage2D(GL_TEXTURE_2D, 0, format, width, height, 0, format, GL_UNSIGNED_BYTE, data);
+        glTexImage2D(GL_TEXTURE_2D, 0, format, texWidth, texHeight, 0, format, GL_UNSIGNED_BYTE, data);
         glGenerateMipmap(GL_TEXTURE_2D);
         stbi_image_free(data);
     }
@@ -174,11 +175,16 @@ int main()
         SetMatrices(Shaders);
         Rock.Draw(Shaders);
 
-        //Quad
+        //Museum
         model = mat4(1.0f);
+        SetMatrices(Shaders);
+        Museum.Draw(Shaders);
+
+        //Quad
+        //model = mat4(1.0f);
         model = translate(model, vec3(0.0f, 0.0f, 1.f));
         SetMatrices(Shaders);
-        glBindTexture(GL_TEXTURE_2D, Buffers[Textures]);
+        glBindTexture(GL_TEXTURE_2D, Buffers[SignQuad]);
         glBindVertexArray(VAOs[0]);                             //Bind buffer object to render
         glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, 0);    //Render buffer object
         model = rotate(model, radians(180.0f), vec3(0.0f, 1.0f, 0.0f));
